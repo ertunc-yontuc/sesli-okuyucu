@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 64" width="580" height="128" role="img" aria-labelledby="baslik">
+  <title id="baslik">Sesli Okuyucu</title>
+  <!-- Sunum ve rapor için yatay logo: işaret + yazı. Tarayıcıda açınca hareket eder. -->
+  <style><![CDATA[
+    @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap");
+    .yazi { font-family: "Bricolage Grotesque", "Segoe UI", Arial, sans-serif; font-size: 34px; letter-spacing: -1px; fill: #141824; }
+    .nokta { transform-box: fill-box; transform-origin: center; }
+    .dolu { animation: oku 2.8s ease-in-out infinite; }
+    .n2 { animation-delay: .2s; }
+    .n3 { animation-delay: .4s; }
+    .dalga { transform-box: view-box; transform-origin: 22px 24px; animation: yay 2.8s ease-in-out infinite .55s; }
+    .d2 { animation-delay: .75s; }
+    @keyframes oku { 0%, 30%, 100% { transform: scale(1); } 12% { transform: scale(1.32); } }
+    @keyframes yay { 0%, 42%, 100% { opacity: 1; transform: scale(1); } 14% { opacity: .15; transform: scale(.82); } 28% { opacity: 1; transform: scale(1.07); } }
+    @media (prefers-reduced-motion: reduce) { .dolu, .dalga { animation: none; } }
+  ]]></style>
+  <svg x="0" y="0" width="64" height="64" viewBox="0 0 48 48">
+    <rect width="48" height="48" rx="14" fill="#FFC93C"/>
+    <g fill="#141824">
+      <circle class="nokta" cx="12" cy="14" r="3.4" opacity=".2"/>
+      <circle class="nokta dolu" cx="12" cy="24" r="3.4"/>
+      <circle class="nokta dolu n2" cx="12" cy="34" r="3.4"/>
+      <circle class="nokta dolu n3" cx="20.5" cy="14" r="3.4"/>
+      <circle class="nokta" cx="20.5" cy="24" r="3.4" opacity=".2"/>
+      <circle class="nokta" cx="20.5" cy="34" r="3.4" opacity=".2"/>
+    </g>
+    <g fill="none" stroke="#141824" stroke-width="3.4" stroke-linecap="round">
+      <path class="dalga" d="M28.4 17.6a9 9 0 0 1 0 12.8"/>
+      <path class="dalga d2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+    </g>
+  </svg>
+  <text class="yazi" x="80" y="44"><tspan font-weight="500">sesli</tspan><tspan font-weight="800">okuyucu</tspan></text>
+</svg>

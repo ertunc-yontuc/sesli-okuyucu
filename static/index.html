@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sesli Web Okuyucu</title>
+  <meta name="description" content="Görme engelli kullanıcılar için yapay zekâ destekli sesli web okuyucu.">
+  <meta name="theme-color" content="#0e1120">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Atkinson Hyperlegible Next: az gören okurlar için Braille Institute'un tasarladığı yazı tipi.
+       Bricolage Grotesque: başlıklar için karakterli bir yazı tipi. İkisi de Türkçe harfleri destekler. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    // Kayıtlı tema ve yazı boyutunu sayfa çizilmeden önce uygula (yanıp sönmeyi önler)
+    try {
+      var s = JSON.parse(localStorage.getItem("swo-ayar") || "{}");
+      var light = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.dataset.theme = s.theme || (light ? "light" : "dark");
+      document.documentElement.style.setProperty("--scale", s.scale || 1);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#ana-icerik">İçeriğe geç</a>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <!-- Simgeler -->
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5L12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19z"/></symbol>
+    <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M13.5 3.5V8H18M8.5 12.5h7M8.5 16h5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.2v11.6a.8.8 0 0 1-1.25.66L9 12.66a.8.8 0 0 1 0-1.32l7.75-5.8A.8.8 0 0 1 18 6.2z" fill="currentColor" stroke="none"/><rect x="5.5" y="5.5" width="2.4" height="13" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.2v11.6a.8.8 0 0 0 1.25.66L15 12.66a.8.8 0 0 0 0-1.32l-7.75-5.8A.8.8 0 0 0 6 6.2z" fill="currentColor" stroke="none"/><rect x="16.1" y="5.5" width="2.4" height="13" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M19 16v4M17 18h4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.3A8.5 8.5 0 1 1 20.5 12z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l5 4v-13l-5 4z"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2h.01"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6l-1 7.5 8-10.5h-6z"/></symbol>
+  </svg>
+
+  <!-- Üst çubuk -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Sesli Web Okuyucu, ana sayfa">
+        <svg class="logo logo-sm" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect class="logo-bg" width="48" height="48" rx="14"/>
+          <circle class="ld off" cx="12" cy="14" r="3.4"/>
+          <circle class="ld on" cx="12" cy="24" r="3.4"/>
+          <circle class="ld on n2" cx="12" cy="34" r="3.4"/>
+          <circle class="ld on n3" cx="20.5" cy="14" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="24" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="34" r="3.4"/>
+          <path class="lw" d="M28.4 17.6a9 9 0 0 1 0 12.8"/>
+          <path class="lw w2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+        </svg>
+        <span class="wordmark" aria-hidden="true"><span>sesli</span><b>okuyucu</b></span>
+      </a>
+
+      <nav class="tabs" aria-label="Ana menü">
+        <button type="button" class="tab" id="nav-ana" aria-current="page">
+          <svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Ana sayfa
+        </button>
+        <button type="button" class="tab" id="nav-sayfa" disabled>
+          <svg class="ic" aria-hidden="true"><use href="#i-page"/></svg>Okunan sayfa
+        </button>
+      </nav>
+
+      <div class="tools" role="group" aria-label="Görünüm ayarları">
+        <button type="button" class="icon-btn text-btn" id="yazi-kucult" aria-label="Yazıyı küçült">A−</button>
+        <button type="button" class="icon-btn text-btn big" id="yazi-buyut" aria-label="Yazıyı büyüt">A+</button>
+        <button type="button" class="icon-btn" id="tema-btn" aria-label="Tema değiştir">
+          <svg class="ic" aria-hidden="true"><use id="tema-ikon" href="#i-moon"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="kisayol-btn" aria-label="Klavye kısayolları" aria-keyshortcuts="?">
+          <svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="ana-icerik" class="content">
+    <h1 class="visually-hidden">Sesli Web Okuyucu</h1>
+
+    <!-- Karşılama alanı ve adres kutusu -->
+    <section class="hero" aria-label="Sayfa adresi">
+      <div class="hero-main">
+        <p class="kicker"><span class="kicker-dots" aria-hidden="true">⠎⠑⠎</span>Yapay zekâ destekli erişilebilirlik aracı</p>
+        <h2 class="hero-title">İnternet sizin için <span class="hl">konuşsun.</span></h2>
+        <p class="lead">Bir sayfanın adresini ya da merak ettiğiniz konuyu yazın. Özetini çıkaralım, görsellerini betimleyelim ve hepsini size sesli okuyalım.</p>
+
+        <form id="url-form" class="urlbar" role="search">
+          <label for="url" class="visually-hidden">Site adresi ya da konu</label>
+          <svg class="ic urlbar-icon" aria-hidden="true"><use href="#i-globe"/></svg>
+          <input id="url" name="url" type="text" autocomplete="url" spellcheck="false"
+                 placeholder="Adres ya da konu: bbc.com/turkce, ankara…" aria-describedby="durum" required>
+          <button type="submit" id="analiz-btn" class="btn btn-primary">
+            <span class="spinner" aria-hidden="true"></span>
+            <svg class="ic btn-icon" aria-hidden="true"><use href="#i-play"/></svg>
+            <span class="btn-label">Oku</span>
+          </button>
+        </form>
+        <p id="durum" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- Büyük hareketli logo -->
+      <div class="hero-emblem" aria-hidden="true">
+        <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+        <svg class="logo logo-xl" viewBox="0 0 48 48" focusable="false">
+          <rect class="logo-bg" width="48" height="48" rx="14"/>
+          <circle class="ld off" cx="12" cy="14" r="3.4"/>
+          <circle class="ld on" cx="12" cy="24" r="3.4"/>
+          <circle class="ld on n2" cx="12" cy="34" r="3.4"/>
+          <circle class="ld on n3" cx="20.5" cy="14" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="24" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="34" r="3.4"/>
+          <path class="lw" d="M28.4 17.6a9 9 0 0 1 0 12.8"/>
+          <path class="lw w2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+        </svg>
+        <span class="emblem-caption">⠎⠑⠎ <small>Braille'de “ses”</small></span>
+      </div>
+    </section>
+
+    <!-- Başlangıç -->
+    <section id="karsilama" class="welcome" aria-label="Başlangıç">
+      <section class="block" aria-labelledby="ornek-baslik">
+        <div class="block-head"><h2 id="ornek-baslik" class="block-title">Hemen deneyin</h2></div>
+        <ul id="ornekler" class="examples"></ul>
+      </section>
+
+      <section class="block" id="gecmis-kutu" aria-labelledby="gecmis-baslik" hidden>
+        <div class="block-head">
+          <h2 id="gecmis-baslik" class="block-title">Son dinledikleriniz</h2>
+          <button type="button" class="link-btn" id="gecmis-temizle">Temizle</button>
+        </div>
+        <ul id="gecmis" class="history"></ul>
+      </section>
+
+      <section class="block" aria-labelledby="nasil-baslik">
+        <div class="block-head"><h2 id="nasil-baslik" class="block-title">Nasıl çalışır?</h2></div>
+        <ol class="steps">
+          <li class="step">
+            <span class="step-no" aria-hidden="true">01</span>
+            <span class="step-icon" aria-hidden="true"><svg class="ic"><use href="#i-globe"/></svg></span>
+            <h3>Adres ya da konu yazın</h3>
+            <p>Bir site adresi yazın ya da sadece konuyu yazın, örneğin “deprem”. Konu yazarsanız Vikipedi'deki sayfası açılır.</p>
+          </li>
+          <li class="step">
+            <span class="step-no" aria-hidden="true">02</span>
+            <span class="step-icon" aria-hidden="true"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+            <h3>Yapay zekâ hazırlasın</h3>
+            <p>Menü ve reklamlar ayıklanır, metin özetlenir, görsellerdeki nesneler tanınıp betimlenir.</p>
+          </li>
+          <li class="step">
+            <span class="step-no" aria-hidden="true">03</span>
+            <span class="step-icon" aria-hidden="true"><svg class="ic"><use href="#i-mic"/></svg></span>
+            <h3>Dinleyin ve sorun</h3>
+            <p>Özet doğal bir sesle okunur. <kbd>Boşluk</kbd> tuşunu basılı tutup sayfa hakkında soru sorabilirsiniz.</p>
+          </li>
+        </ol>
+      </section>
+    </section>
+
+    <!-- Yükleniyor -->
+    <section id="yukleniyor" class="loading" hidden aria-label="Sayfa işleniyor">
+      <div class="card loading-card">
+        <svg class="logo logo-lg busy" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect class="logo-bg" width="48" height="48" rx="14"/>
+          <circle class="ld off" cx="12" cy="14" r="3.4"/>
+          <circle class="ld on" cx="12" cy="24" r="3.4"/>
+          <circle class="ld on n2" cx="12" cy="34" r="3.4"/>
+          <circle class="ld on n3" cx="20.5" cy="14" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="24" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="34" r="3.4"/>
+          <path class="lw" d="M28.4 17.6a9 9 0 0 1 0 12.8"/>
+          <path class="lw w2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+        </svg>
+        <div>
+          <p class="loading-title">Sayfa hazırlanıyor</p>
+          <p class="muted">Metin özetleniyor, görseller betimleniyor · <span id="yukleme-sure">0</span> sn</p>
+        </div>
+      </div>
+      <div class="sk-lines" aria-hidden="true">
+        <span class="sk w30"></span><span class="sk"></span><span class="sk"></span><span class="sk w80"></span><span class="sk w60"></span>
+      </div>
+    </section>
+
+    <!-- Hata -->
+    <section id="hata" class="error-card" hidden role="alert">
+      <span class="error-icon"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg></span>
+      <div class="error-body">
+        <h2>Sayfa okunamadı</h2>
+        <p id="hata-mesaj"></p>
+        <button type="button" class="btn" id="tekrar-dene">
+          <svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Tekrar dene
+        </button>
+      </div>
+    </section>
+
+    <!-- Sonuç -->
+    <div id="sonuc" class="results" hidden>
+      <header class="page-head">
+        <div class="page-badge" id="sayfa-kapak" aria-hidden="true"><span id="sayfa-harf"></span></div>
+        <div class="page-info">
+          <p class="page-host">
+            <svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>
+            <span id="sayfa-host"></span>
+            <span class="badge" id="onbellek"></span>
+          </p>
+          <h2 id="sayfa-baslik" class="page-title"></h2>
+          <p class="page-meta" id="sayfa-meta"></p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="tumunu-oku" aria-keyshortcuts="O">
+            <svg class="ic" aria-hidden="true"><use href="#i-play"/></svg> Baştan oku
+          </button>
+          <a class="btn" id="kaynak-link" target="_blank" rel="noopener noreferrer">
+            Sayfayı aç <svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>
+          </a>
+        </div>
+      </header>
+
+      <div class="results-grid">
+        <div class="col-main">
+          <section class="card" aria-labelledby="ozet-baslik">
+            <div class="card-head">
+              <h3 id="ozet-baslik" class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Özet</h3>
+              <button type="button" class="btn btn-small" id="ozet-oku" aria-keyshortcuts="T">
+                <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg> Dinle
+              </button>
+            </div>
+            <div id="ozet" class="summary"></div>
+            <p class="hint">Bir paragrafa tıklayarak oradan dinlemeye başlayabilirsiniz.</p>
+          </section>
+
+          <section class="card" aria-labelledby="gorsel-baslik">
+            <div class="card-head">
+              <h3 id="gorsel-baslik" class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Görseller <span class="count" id="gorsel-sayi"></span></h3>
+              <button type="button" class="btn btn-small" id="gorsel-oku" aria-keyshortcuts="G">
+                <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg> Dinle
+              </button>
+            </div>
+            <ul id="gorseller" class="gallery"></ul>
+          </section>
+        </div>
+
+        <aside class="col-side" aria-labelledby="asistan-baslik">
+          <section class="card assistant-panel">
+            <h3 id="asistan-baslik" class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Sayfaya sorun</h3>
+
+            <div class="mic-wrap">
+              <button type="button" id="konus-btn" class="mic" aria-describedby="konus-ipucu" aria-label="Basılı tutup konuşun">
+                <span class="mic-level" aria-hidden="true"></span>
+                <span class="mic-core">
+                  <svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>
+                  <span class="spinner" aria-hidden="true"></span>
+                </span>
+              </button>
+              <div>
+                <p id="konus-ipucu" class="mic-hint">Basılı tutun ya da <kbd>Boşluk</kbd> tuşunu basılı tutun</p>
+                <p id="ara-metin" class="interim" aria-hidden="true"></p>
+              </div>
+            </div>
+
+            <form id="soru-form" class="ask">
+              <label for="soru" class="visually-hidden">Sorunuzu yazın</label>
+              <input id="soru" type="text" placeholder="Ya da sorunuzu yazın" autocomplete="off">
+              <button type="submit" class="icon-btn send" aria-label="Soruyu gönder">
+                <svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>
+              </button>
+            </form>
+
+            <div class="suggestions" id="oneriler" role="group" aria-label="Örnek sorular"></div>
+
+            <ol id="sohbet" class="chat" aria-label="Soru cevap geçmişi"></ol>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span class="foot-dots" aria-hidden="true">⠎⠑⠎⠇⠊</span>
+      <span><b class="foot-brand">Sesli Okuyucu</b> · Görme engelli kullanıcılar için yapay zekâ destekli erişilebilirlik aracı</span>
+      <button type="button" class="link-btn" id="kisayol-alt">Klavye kısayolları</button>
+    </footer>
+  </main>
+
+  <!-- Okuma kontrolleri: ekranın altına yapışık -->
+  <div class="player" id="oynatici" role="region" aria-label="Okuma kontrolleri" hidden>
+    <div class="player-progress" aria-hidden="true"><span id="ilerleme-cubuk"></span></div>
+    <div class="player-inner">
+      <div class="now">
+        <span class="now-art" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i></span></span>
+        <div class="now-body">
+          <p class="now-label"><span id="simdi-etiket">Şimdi okunuyor</span> <span class="now-count" id="parca-no"></span></p>
+          <p id="simdi-okunan" class="now-text"></p>
+        </div>
+      </div>
+      <div class="player-buttons">
+        <button type="button" class="icon-btn" id="onceki-btn" aria-label="Önceki bölüm" aria-keyshortcuts="ArrowLeft">
+          <svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg>
+        </button>
+        <button type="button" class="play-btn" id="oynat-btn" aria-label="Duraklat" aria-keyshortcuts="P">
+          <svg class="ic" aria-hidden="true"><use id="oynat-ikon" href="#i-pause"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="sonraki-btn" aria-label="Sonraki bölüm" aria-keyshortcuts="ArrowRight">
+          <svg class="ic" aria-hidden="true"><use href="#i-next"/></svg>
+        </button>
+      </div>
+      <div class="player-side">
+        <button type="button" class="rate-btn" id="hiz-btn" aria-label="Okuma hızı">1×</button>
+        <button type="button" class="icon-btn" id="durdur-btn" aria-label="Durdur" aria-keyshortcuts="Escape">
+          <svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kısayollar -->
+  <dialog id="kisayol-dialog" class="dialog" aria-labelledby="kisayol-baslik">
+    <div class="dialog-head">
+      <h2 id="kisayol-baslik">Klavye kısayolları</h2>
+      <button type="button" class="icon-btn" id="kisayol-kapat" aria-label="Kapat">
+        <svg class="ic" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <table class="keys">
+      <tbody>
+        <tr><td><kbd>Boşluk</kbd> <span class="muted">basılı tut</span></td><td>Sesli soru sor, bırakınca gönderilir</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Okumayı durdur</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Duraklat / devam et</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Önceki / sonraki bölüm</td></tr>
+        <tr><td><kbd>O</kbd></td><td>Sayfayı baştan oku</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Özeti oku</td></tr>
+        <tr><td><kbd>G</kbd></td><td>Görselleri oku</td></tr>
+        <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Okuma hızını artır / azalt</td></tr>
+        <tr><td><kbd>U</kbd></td><td>Adres kutusuna git</td></tr>
+        <tr><td><kbd>S</kbd></td><td>Soru yazma kutusuna git</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Bu pencereyi aç</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small">Kısayollar, bir yazı kutusunun içindeyken çalışmaz. Kutudan çıkmak için <kbd>Esc</kbd> tuşuna basın.</p>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Render.com kurulum ayarları (Blueprint). Anahtarlar burada DEĞİL,
+# Render panelindeki "Environment" bölümüne elle girilir.
+services:
+  - type: web
+    name: sesli-okuyucu
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /api/durum
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Ücretsiz sunucu Piper sesi için çok yavaş: okumayı ziyaretçinin tarayıcısı yapar
+      - key: SES
+        value: tarayici
+      - key: GEMINI_API_KEY
+        sync: false   # değeri Render panelinde sorulur, dosyada saklanmaz
