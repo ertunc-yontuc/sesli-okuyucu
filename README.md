@@ -88,7 +88,8 @@ aynı sayfa 3 saat içinde tekrar açılırsa hiç istek yapmaz.
 - Aynı site 3 saat içinde tekrar istenirse sonuç önbellekten anında gelir.
 
 - Edge'de doğal Türkçe sesler (Emel, Ahmet) kendiliğinden kullanılır; alttaki kutudan değiştirilebilir. İnternet
-  kesilirse yerel sese geçilir. Chrome'da "Doğal sesle dinle" düğmesi sayfayı Edge'de açar.
+  kesilirse yerel sese geçilir. İnternetteki sürümde Chrome ve Firefox, doğal sesi kendi içinde üretir
+  (`static/ses/`): model ilk açılışta bir kez iner (yaklaşık 75 MB). Telefonda yalnızca kutudan seçilirse iner.
 - **D** ya da "Dinleme modu" okunan metni tam ekranda gösterir; o anki kelime Braille noktalarıyla da yazılır.
 - **K** ya da "Görmeden dene" ekranı karartır, sayfa yalnızca sesle takip edilir. **Esc** ekranı açar.
 - **Y** ya da "PDF seçin" düğmesi bilgisayardan PDF okutur (en fazla 10 MB). Dosya diske yazılmaz.

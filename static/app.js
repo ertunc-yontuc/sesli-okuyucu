@@ -186,14 +186,48 @@ function updateVoiceList() {
     return { value: v.name, text: key ? names[key] : v.name };
   });
   if (state.services.voice) options.push({ value: "sunucu", text: "Yerel ses" });
+  if (modelVoiceOffered()) {
+    const progress = naturalVoice.state === "loading" ? ` hazırlanıyor %${naturalVoice.progress}` : naturalVoice.state === "off" ? " (75 MB indir)" : "";
+    options.push({ value: "dogal", text: "Doğal ses" + progress }, { value: "cihaz", text: "Cihazın sesi" });
+  }
   const select = $("ses-sec");
-  select.replaceChildren(...options.map((o) => h("option", { value: o.value, text: o.text })));
-  select.value = useNaturalBrowserVoice() ? browserVoice.name : "sunucu";
+  // Seçenekler aynıysa yalnızca yazıları değişir; açık olan kutu kapanmaz
+  if ([...select.options].map((o) => o.value).join() === options.map((o) => o.value).join()) {
+    options.forEach((o, i) => { if (select.options[i].text !== o.text) select.options[i].text = o.text; });
+  } else {
+    select.replaceChildren(...options.map((o) => h("option", { value: o.value, text: o.text })));
+  }
+  select.value = useNaturalBrowserVoice() ? browserVoice.name
+    : modelVoiceOffered() ? (settings.voice === "cihaz" || naturalVoice.state === "off" ? "cihaz" : "dogal") : "sunucu";
   select.hidden = options.length < 2; // seçenek yoksa kutu da görünmez
-  // Doğal sesler yalnızca Edge'de var: Windows'ta başka tarayıcıdaysa sayfayı orada açma düğmesi çıkar
-  $("edge-btn").hidden = !/Windows NT/.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent) ||
+  // Bu tarayıcıda doğal ses çalışmıyorsa Windows'ta sayfayı Edge'de açma düğmesi çıkar
+  $("edge-btn").hidden = modelVoiceOffered() || !/Windows NT/.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent) ||
     turkishVoices().some(isNatural);
 }
+
+/** Doğal ses bu tarayıcının içinde üretilebilir mi? (Edge'in kendi doğal sesi ya da sunucu sesi varsa gerekmez) */
+function modelVoiceOffered() {
+  return Boolean(state.services.browser_voice) && naturalVoice.supported() && !turkishVoices().some(isNatural) &&
+    !["failed", "slow"].includes(naturalVoice.state);
+}
+
+function useModelVoice() {
+  return naturalVoice.state === "ready" && settings.voice !== "cihaz" && modelVoiceOffered();
+}
+
+/** Bilgisayarda doğal ses kendiliğinden hazırlanır. Telefonda ve veri tasarrufunda yalnızca seçilirse iner. */
+function prepareModelVoice() {
+  if (!modelVoiceOffered() || settings.voice === "cihaz" || /Edg\//.test(navigator.userAgent)) return;
+  const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.connection && navigator.connection.saveData);
+  if (!phone || settings.voice === "dogal") naturalVoice.prepare();
+}
+
+naturalVoice.onchange = () => {
+  updateVoiceList();
+  // Okuma sürerken hazır olursa sıradaki bölüm doğal sesle okunur
+  const next = player.segments[player.index + 1];
+  if (player.state === "playing" && useModelVoice() && next) audioUrlFor(next.text);
+};
 
 /** Okunan sayfayı Edge'de açacak adres. Yüklenen belgelerin adresi olmadığı için ana sayfa açılır. */
 function edgeAddress() {
@@ -212,6 +246,9 @@ function changeVoice(value) {
   saveSettings();
   onlineVoiceOffUntil = 0;
   pickBrowserVoice();
+  if (value === "dogal") naturalVoice.prepare();
+  updateVoiceList();
+  if (value === "dogal" && naturalVoice.state !== "ready") return; // inene kadar okuma kesilmesin
   if (player.state === "playing") runFrom(player.index); // bölüm yeni sesle baştan okunur
 }
 
@@ -253,17 +290,26 @@ function useServerVoice() {
   return Boolean(state.services.voice) && Date.now() > serverVoiceOffUntil && !useNaturalBrowserVoice();
 }
 
+/** Bölüm ses dosyası olarak mı okunacak? (sunucunun ya da tarayıcıdaki modelin sesi) */
+function useAudioFile(segment) {
+  return useModelVoice() || (useServerVoice() && !(segment.quick && state.services.voice_quota));
+}
+
+function requestAudio(text) {
+  if (useModelVoice()) return naturalVoice.speak(text);
+  return fetch("/api/seslendir", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  }).then((res) => {
+    if (res.status === 429) serverVoiceOffUntil = Date.now() + 10 * 60 * 1000;
+    return res.ok ? res.blob() : null;
+  });
+}
+
 function audioUrlFor(text) {
   if (!player.urls.has(text)) {
-    const promise = fetch("/api/seslendir", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-    })
-      .then((res) => {
-        if (res.status === 429) serverVoiceOffUntil = Date.now() + 10 * 60 * 1000;
-        return res.ok ? res.blob() : null;
-      })
+    const promise = requestAudio(text)
       .then((blob) => (blob ? URL.createObjectURL(blob) : null))
       .catch(() => null);
     player.urls.set(text, promise);
@@ -274,6 +320,7 @@ function audioUrlFor(text) {
 function releaseAudioUrls() {
   for (const promise of player.urls.values()) promise.then((url) => url && URL.revokeObjectURL(url));
   player.urls.clear();
+  naturalVoice.clear();
 }
 
 /** Çalan sesi keser ve bekleyen okuma sözünü sonlandırır. */
@@ -291,8 +338,10 @@ function cutCurrent() {
 function speakSegment(segment, token) {
   return new Promise(async (resolve) => {
     player.finishCurrent = resolve;
-    if (useServerVoice() && !segment.quick) {
-      const url = await audioUrlFor(segment.text);
+    if (useAudioFile(segment)) {
+      const pending = audioUrlFor(segment.text);
+      naturalVoice.hurry(segment.text);
+      const url = await pending;
       if (token !== player.token) return resolve();
       if (url) {
         const audio = new Audio(url);
@@ -363,7 +412,7 @@ async function runFrom(index) {
     updatePlayer();
     // Sıradaki bölümü şimdiden hazırlat: doğal ses birkaç saniyede üretildiği için bekleme kısalır
     const next = player.segments[player.index + 1];
-    if (useServerVoice() && next && !next.quick) audioUrlFor(next.text);
+    if (next && useAudioFile(next)) audioUrlFor(next.text);
     await speakSegment(segment, token);
     if (token !== player.token) return; // başka bir okuma başladı / durduruldu / duraklatıldı
     player.index++;
@@ -387,7 +436,7 @@ function playSegments(segments, start = 0) {
 
 /** Kısa bir sesli bildirim. */
 function say(text) {
-  // Kısa bildirimler beklemesin ve kotayı harcamasın diye tarayıcı sesiyle okunur
+  // Ses servisi kotalıysa kısa bildirimler onu harcamasın diye tarayıcı sesiyle okunur
   playSegments([{ label: "Bilgi", text, quick: true }]);
 }
 
@@ -1215,6 +1264,7 @@ new MutationObserver(fitSidePanel).observe($("sonuc"), { attributes: true, attri
     const res = await fetch("/api/durum");
     state.services = await res.json();
     updateVoiceList();
+    setTimeout(prepareModelVoice, 1500); // tarayıcının ses listesi ve sayfa önce yüklensin
   } catch {
     say("Sunucuya ulaşılamadı. Uygulamayı yeniden başlatın.");
   }

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, config, ornekler, search, speech, vision
+from . import ai, config, fonem, ornekler, search, speech, vision
 from .cache import cache
 from .pdf import pdf_oku
 from .scraper import ScrapeError, normalize_url, scrape
@@ -46,6 +46,9 @@ async def no_stale_files(request: Request, call_next):
     response = await call_next(request)
     if request.url.path == "/" or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
+        # Tarayıcıda üretilen ses birden çok işlemci çekirdeği kullanabilsin (yaklaşık iki kat hız)
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Embedder-Policy"] = "credentialless"
     return response
 
 
@@ -86,7 +89,9 @@ def index():
 
 @app.get("/api/durum")
 def status():
-    return {**config.service_status(), "cache": cache.backend}
+    # Sunucu ses üretmiyorsa doğal sesi ziyaretçinin tarayıcısı üretir
+    browser_voice = not config.TTS_PROVIDER and fonem.var_mi()
+    return {**config.service_status(), "browser_voice": browser_voice, "cache": cache.backend}
 
 
 def _describe(image: dict, page_title: str) -> dict:
@@ -251,6 +256,15 @@ def tts(req: TTSRequest, request: Request):
         log.warning("Seslendirme hatası (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Seslendirme başarısız.")
     return Response(content=audio, media_type=media_type)
+
+
+@app.post("/api/fonem")
+def phonemes(req: TTSRequest, request: Request):
+    """Tarayıcıda çalışan ses modeli için metni ses birimlerine çevirir."""
+    limit(request, "fonem", 180)
+    if not fonem.var_mi():
+        raise HTTPException(status_code=503, detail="Doğal ses kullanılamıyor.")
+    return {"sentences": fonem.cevir(req.text)}
 
 
 @app.post("/api/dinle")

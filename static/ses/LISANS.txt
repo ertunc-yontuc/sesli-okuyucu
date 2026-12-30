@@ -1,0 +1,5 @@
+ort.* dosyalari: ONNX Runtime Web 1.31.1, Copyright (c) Microsoft Corporation, MIT License
+https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+Ses modeli: rhasspy/piper-voices, tr_TR-dfki-medium
+Egitim verisi: dfki-ot-data, CC BY-NC-SA 4.0 (ticari olmayan kullanim)

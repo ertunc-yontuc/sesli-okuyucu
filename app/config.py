@@ -89,6 +89,7 @@ def service_status() -> dict:
     """Hangi dış servislerin yapılandırıldığını döndürür."""
     return {
         "ai": bool(AI_API_KEY),          # özet, görsel betimleme, soru-cevap
+        "voice_quota": TTS_PROVIDER in ("Azure", "Gemini"),  # kısa bildirimler kotayı harcamasın
         "voice": bool(TTS_PROVIDER),     # doğal okuma sesi
         "listen": bool(AZURE_SPEECH_KEY),  # sunucuda ses tanıma
     }

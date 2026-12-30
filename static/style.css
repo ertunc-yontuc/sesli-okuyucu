@@ -1157,3 +1157,14 @@ body.compact .content { padding-top: 1.5rem; }
 @media (max-width: 400px) {
   .wordmark { display: none; }
 }
+
+/* Dar ekranda ses kutusu küçülür; oynatma düğmeleri yuvarlak ve tam boyda kalır */
+.player button { flex-shrink: 0; }
+.player-side { min-width: 0; }
+.player-side .voice-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 720px) { .voice-select { max-width: 8rem; font-size: .8rem; } }
+@media (max-width: 420px) {
+  .player-inner { grid-template-columns: 1fr auto auto; column-gap: .4rem; }
+  .player-side { display: contents; }
+  .player-side .voice-select { grid-row: 3; grid-column: 1 / -1; max-width: none; }
+}
