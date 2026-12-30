@@ -190,6 +190,21 @@ function updateVoiceList() {
   select.replaceChildren(...options.map((o) => h("option", { value: o.value, text: o.text })));
   select.value = useNaturalBrowserVoice() ? browserVoice.name : "sunucu";
   select.hidden = options.length < 2; // seçenek yoksa kutu da görünmez
+  // Doğal sesler yalnızca Edge'de var: Windows'ta başka tarayıcıdaysa sayfayı orada açma düğmesi çıkar
+  $("edge-btn").hidden = !/Windows NT/.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent) ||
+    turkishVoices().some(isNatural);
+}
+
+/** Okunan sayfayı Edge'de açacak adres. Yüklenen belgelerin adresi olmadığı için ana sayfa açılır. */
+function edgeAddress() {
+  const page = state.page && !state.page.url.startsWith("belge:") ? state.page.url : "";
+  return "microsoft-edge:" + location.origin + "/" + (page ? `?url=${encodeURIComponent(page)}&oku=1` : "");
+}
+
+function openInEdge() {
+  playerStop(); // iki tarayıcı aynı anda okumasın
+  setStatus("Sayfa Edge'de açılıyor. Tarayıcı izin isterse onaylayın, sonra Enter tuşuyla dinleyin.");
+  location.href = edgeAddress();
 }
 
 function changeVoice(value) {
@@ -1140,6 +1155,7 @@ $("ozet-oku").addEventListener("click", () => state.segments && playSegments(sta
 $("gorsel-oku").addEventListener("click", () => state.segments && playSegments(state.segments.images));
 $("tekrar-dene").addEventListener("click", () => state.retry && state.retry());
 
+$("edge-btn").addEventListener("click", openInEdge);
 $("ses-sec").addEventListener("change", (e) => changeVoice(e.target.value));
 $("oynat-btn").addEventListener("click", playerToggle);
 $("onceki-btn").addEventListener("click", playerPrev);
