@@ -110,7 +110,7 @@ const SCALES = [0.9, 1, 1.125, 1.25, 1.4, 1.6];
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
 const settings = (() => {
-  const defaults = { theme: null, scale: 1, rate: 1 };
+  const defaults = { theme: null, scale: 1, rate: 1, voice: null };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem("swo-ayar") || "{}") }; }
   catch { return defaults; }
 })();
@@ -156,17 +156,58 @@ function changeScale(direction) {
    Türkçe ses seçilir; çevrim içi ve "natural" sesler öne alınır.
    ========================================================= */
 let browserVoice = null;
+let onlineVoiceOffUntil = 0; // çevrim içi ses hata verirse bir süre yedek sese geçilir
+
+const isNatural = (v) => /natural|neural/i.test(v.name);
+
+function turkishVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices().filter((v) => /^tr([-_]|$)/i.test(v.lang));
+}
 
 function pickBrowserVoice() {
+  const online = Date.now() > onlineVoiceOffUntil;
   const score = (v) =>
-    (/natural|neural/i.test(v.name) ? 4 : 0) + (/online|google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
-  const turkish = speechSynthesis.getVoices().filter((v) => /^tr([-_]|$)/i.test(v.lang));
-  browserVoice = turkish.sort((a, b) => score(b) - score(a))[0] || null;
+    (v.name === settings.voice ? 10 : 0) + (isNatural(v) ? 4 : 0) + (/online|google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  const usable = turkishVoices().filter((v) => online || v.localService);
+  browserVoice = usable.sort((a, b) => score(b) - score(a))[0] || null;
+}
+
+/** Tarayıcıda doğal bir Türkçe ses var mı? (Edge'de Emel ve Ahmet) Varsa sunucunun sesinden önce gelir. */
+function useNaturalBrowserVoice() {
+  return settings.voice !== "sunucu" && Boolean(browserVoice) && isNatural(browserVoice);
+}
+
+/** Oynatıcıdaki ses kutusunu bu cihazda gerçekten kullanılabilen seslerle doldurur. */
+function updateVoiceList() {
+  const names = { emel: "Kadın sesi (Emel)", ahmet: "Erkek sesi (Ahmet)" };
+  const options = turkishVoices().filter(isNatural).map((v) => {
+    const key = Object.keys(names).find((name) => v.name.toLowerCase().includes(name));
+    return { value: v.name, text: key ? names[key] : v.name };
+  });
+  if (state.services.voice) options.push({ value: "sunucu", text: "Yerel ses" });
+  const select = $("ses-sec");
+  select.replaceChildren(...options.map((o) => h("option", { value: o.value, text: o.text })));
+  select.value = useNaturalBrowserVoice() ? browserVoice.name : "sunucu";
+  select.hidden = options.length < 2; // seçenek yoksa kutu da görünmez
+}
+
+function changeVoice(value) {
+  settings.voice = value;
+  saveSettings();
+  onlineVoiceOffUntil = 0;
+  pickBrowserVoice();
+  if (player.state === "playing") runFrom(player.index); // bölüm yeni sesle baştan okunur
+}
+
+function refreshVoices() {
+  pickBrowserVoice();
+  updateVoiceList();
 }
 
 if ("speechSynthesis" in window) {
   pickBrowserVoice();
-  speechSynthesis.addEventListener("voiceschanged", pickBrowserVoice);
+  speechSynthesis.addEventListener("voiceschanged", refreshVoices);
 }
 
 /* =========================================================
@@ -194,7 +235,7 @@ function useServerListening() {
 /** Sunucunun doğal sesi kullanılabilir mi? Kota dolarsa bir süre tarayıcı sesine geçilir. */
 let serverVoiceOffUntil = 0;
 function useServerVoice() {
-  return Boolean(state.services.voice) && Date.now() > serverVoiceOffUntil;
+  return Boolean(state.services.voice) && Date.now() > serverVoiceOffUntil && !useNaturalBrowserVoice();
 }
 
 function audioUrlFor(text) {
@@ -254,9 +295,27 @@ function speakSegment(segment, token) {
     utterance.lang = "tr-TR";
     if (browserVoice) utterance.voice = browserVoice;
     utterance.rate = player.rate;
-    utterance.onend = utterance.onerror = () => resolve();
+    utterance.onend = () => resolve();
+    // İnternet kesilirse ya da çevrim içi ses başlamazsa bölüm yedek sesle okunur
+    const online = browserVoice && !browserVoice.localService;
+    let failed = false;
+    const fallBack = () => {
+      if (failed || token !== player.token) return resolve();
+      failed = true;
+      onlineVoiceOffUntil = Date.now() + 5 * 60 * 1000;
+      pickBrowserVoice();
+      player.finishCurrent = null;
+      speechSynthesis.cancel();
+      speakSegment(segment, token).then(resolve);
+    };
+    const waiting = online ? setTimeout(fallBack, 6000) : 0;
+    utterance.onerror = (e) => {
+      clearTimeout(waiting);
+      if (failed) return;
+      if (online && !["interrupted", "canceled"].includes(e.error)) fallBack(); else resolve();
+    };
     const clock = player.clock = { text: segment.text, start: 0, char: 0, heard: false };
-    utterance.onstart = () => { clock.start = performance.now(); };
+    utterance.onstart = () => { clearTimeout(waiting); clock.start = performance.now(); };
     utterance.onboundary = (e) => {
       if (e.name !== "word") return;
       clock.char = e.charIndex;
@@ -277,6 +336,7 @@ function highlight(segment) {
 
 async function runFrom(index) {
   cutCurrent();
+  pickBrowserVoice();
   const token = ++player.token;
   player.index = Math.max(0, Math.min(index, player.segments.length - 1));
   player.state = "playing";
@@ -1080,6 +1140,7 @@ $("ozet-oku").addEventListener("click", () => state.segments && playSegments(sta
 $("gorsel-oku").addEventListener("click", () => state.segments && playSegments(state.segments.images));
 $("tekrar-dene").addEventListener("click", () => state.retry && state.retry());
 
+$("ses-sec").addEventListener("change", (e) => changeVoice(e.target.value));
 $("oynat-btn").addEventListener("click", playerToggle);
 $("onceki-btn").addEventListener("click", playerPrev);
 $("sonraki-btn").addEventListener("click", playerNext);
@@ -1137,6 +1198,7 @@ new MutationObserver(fitSidePanel).observe($("sonuc"), { attributes: true, attri
   try {
     const res = await fetch("/api/durum");
     state.services = await res.json();
+    updateVoiceList();
   } catch {
     say("Sunucuya ulaşılamadı. Uygulamayı yeniden başlatın.");
   }

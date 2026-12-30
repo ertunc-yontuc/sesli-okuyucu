@@ -114,7 +114,7 @@
   --t0-ink: #ffff00; --t1-ink: #ffff00; --t2-ink: #ffff00; --t3-ink: #ffff00; --t4-ink: #ffff00; --t5-ink: #ffff00;
 }
 [data-theme="contrast"] :is(.card, .page-head, .example, .step, .urlbar, .tabs, .tools, .bubble, .ask,
-  .error-card, .page-badge, .history-art, .ex-badge, .shot, .kicker, .dialog, .rate-btn) {
+  .error-card, .page-badge, .history-art, .ex-badge, .shot, .kicker, .dialog, .rate-btn, .voice-select) {
   border: 2px solid #fff;
 }
 [data-theme="contrast"] .player { border-top: 2px solid #fff; }
@@ -1060,7 +1060,20 @@ body.compact .content { padding-top: 1.5rem; }
   border-radius: 999px;
   cursor: pointer;
 }
-.rate-btn:hover { border-color: var(--brand); }
+.rate-btn:hover, .voice-select:hover { border-color: var(--brand); }
+.voice-select {
+  height: 2.4rem;
+  max-width: 12.5rem;
+  padding: 0 .7rem;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
 
 /* ---------- Kısayol penceresi ---------- */
 .dialog {
