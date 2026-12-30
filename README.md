@@ -87,6 +87,8 @@ aynı sayfa 3 saat içinde tekrar açılırsa hiç istek yapmaz.
 - **Esc** okumayı durdurur, **T** özeti, **G** görselleri tekrar okur, **U** adres kutusuna gider.
 - Aynı site 3 saat içinde tekrar istenirse sonuç önbellekten anında gelir.
 
+- Siteye girince **kullanım rehberi** açılır ve kısayolları sesle anlatır. **Enter** anlatımı başlatır, **Esc** siteye
+  geçer, **R** rehberi yeniden açar. Metinleri değiştirince ses kayıtları `python -m app.rehber_sesi` ile yenilenir.
 - Edge'de doğal Türkçe sesler (Emel, Ahmet) kendiliğinden kullanılır; alttaki kutudan değiştirilebilir. İnternet
   kesilirse yerel sese geçilir. İnternetteki sürümde Chrome ve Firefox, doğal sesi kendi içinde üretir
   (`static/ses/`): model ilk açılışta bir kez iner (yaklaşık 75 MB). Telefonda yalnızca kutudan seçilirse iner.

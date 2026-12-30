@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/dinleme.css">
+  <link rel="stylesheet" href="/static/rehber.css">
   <script>
     // Kayıtlı tema ve yazı boyutunu sayfa çizilmeden önce uygula (yanıp sönmeyi önler)
     try {
@@ -123,6 +124,9 @@
           <input type="file" id="pdf-dosya" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true">
           <button type="button" class="link-btn" id="pdf-btn" aria-keyshortcuts="Y">
             <svg class="ic" aria-hidden="true"><use href="#i-page"/></svg> ya da bilgisayarınızdan PDF seçin
+          </button>
+          <button type="button" class="link-btn" id="rehber-btn" aria-keyshortcuts="R">
+            <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg> Sesli kullanım rehberi
           </button>
         </p>
         <p id="durum" class="status" role="status" aria-live="polite"></p>
@@ -350,6 +354,76 @@
   </div>
 
   <!-- Dinleme modu -->
+  <!-- Kullanım rehberi: girişte açılır. data-ses metinlerini app/rehber_sesi.py ses dosyasına çevirir -->
+  <div class="rehber" id="rehber" role="dialog" aria-modal="true" aria-labelledby="rehber-baslik" aria-describedby="rehber-aciklama" hidden>
+    <div class="rh-sol">
+      <svg class="logo rh-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <rect class="logo-bg" width="48" height="48" rx="14"/>
+        <circle class="ld off" cx="12" cy="14" r="3.4"/><circle class="ld on" cx="12" cy="24" r="3.4"/><circle class="ld on n2" cx="12" cy="34" r="3.4"/>
+        <circle class="ld on n3" cx="20.5" cy="14" r="3.4"/><circle class="ld off" cx="20.5" cy="24" r="3.4"/><circle class="ld off" cx="20.5" cy="34" r="3.4"/>
+        <path class="lw" d="M28.4 17.6a9 9 0 0 1 0 12.8"/><path class="lw w2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+      </svg>
+      <h2 id="rehber-baslik">Hoş geldiniz</h2>
+      <p id="rehber-aciklama">
+        <span class="rh-klavye">Kısayolları sesli dinlemek için <kbd>Enter</kbd> tuşuna basın. Siteye geçmek için <kbd>Esc</kbd> tuşuna basın.</span>
+        <span class="rh-dokunma">Nasıl kullanıldığını sesli dinlemek için düğmeye dokunun.</span>
+      </p>
+      <div class="rh-dugmeler">
+        <button type="button" class="btn btn-primary" id="rehber-baslat">
+          <svg class="ic" aria-hidden="true"><use id="rehber-ikon" href="#i-play"/></svg> <span id="rehber-yazi">Sesli anlat</span>
+        </button>
+        <button type="button" class="btn" id="rehber-gec">Siteye geç</button>
+      </div>
+      <div class="rh-cizgi" aria-hidden="true"><span id="rehber-ilerleme"></span></div>
+      <p class="rh-altyazi" id="rehber-altyazi" aria-hidden="true"></p>
+      <label class="rh-secenek"><input type="checkbox" id="rehber-gosterme"> Girişte bir daha gösterme</label>
+      <div class="rh-klavye" hidden data-id="giris" data-ses="Sesli Web Okuyucu'ya hoş geldiniz. Bu site, internet sayfalarını ve belgeleri özetler, görselleri anlatır ve hepsini size sesli okur. Şimdi klavye kısayollarını anlatacağım. Siteye hemen geçmek isterseniz, klavyenin sol üst köşesindeki Eskeyp tuşuna basın."></div>
+      <div class="rh-klavye" hidden data-id="son" data-ses="Rehber bitti. Denemek için bir tuşa basın, ne işe yaradığını söyleyeyim. Siteye geçmek için Eskeyp tuşuna basın."></div>
+      <div class="rh-dokunma" hidden data-id="d-giris" data-ses="Sesli Web Okuyucu'ya hoş geldiniz. Bu site, internet sayfalarını ve belgeleri özetler, görselleri anlatır ve hepsini size sesli okur. Şimdi nasıl kullanıldığını anlatacağım."></div>
+      <div class="rh-dokunma" hidden data-id="d-son" data-ses="Rehber bitti. Başlamak için Siteye geç düğmesine dokunun."></div>
+    </div>
+    <div class="rh-sag" id="rehber-liste">
+      <div class="rh-klavye">
+        <section class="rh-grup"><h3>Başlayın</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="adres" data-tus="u" data-ses="U harfi sizi adres kutusuna götürür. Bir site adresi ya da merak ettiğiniz konuyu yazıp Enter tuşuna basın."><span class="rh-tus"><kbd>U</kbd></span><span>Adres kutusuna git</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="pdf" data-tus="y" data-ses="Y harfi, bilgisayarınızdan PDF belgesi seçmenizi sağlar."><span class="rh-tus"><kbd>Y</kbd></span><span>Bilgisayardan PDF seç</span></button></li>
+        </ul></section>
+        <section class="rh-grup"><h3>Okumayı yönetin</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="durakla" data-tus="p" data-ses="P harfi okumayı duraklatır. Bir daha basarsanız okuma devam eder."><span class="rh-tus"><kbd>P</kbd></span><span>Duraklat / devam et</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="bolum" data-tus="arrowleft arrowright" data-ses="Sağ ok sonraki bölüme, sol ok önceki bölüme geçer."><span class="rh-tus"><kbd>←</kbd> <kbd>→</kbd></span><span>Önceki / sonraki bölüm</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="hiz" data-tus="+ -" data-ses="Artı tuşu okumayı hızlandırır, eksi tuşu yavaşlatır."><span class="rh-tus"><kbd>+</kbd> <kbd>−</kbd></span><span>Hızlandır / yavaşlat</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="dur" data-tus="escape" data-ses="Eskeyp tuşu okumayı durdurur. Yazı kutusundayken kısayollar çalışmaz, kutudan da bu tuşla çıkarsınız."><span class="rh-tus"><kbd>Esc</kbd></span><span>Durdur, yazı kutusundan çık</span></button></li>
+        </ul></section>
+        <section class="rh-grup"><h3>Soru sorun</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="sor" data-tus="space" data-ses="Sayfa hakkında soru sormak için boşluk tuşunu basılı tutun, sorunuzu söyleyin ve tuşu bırakın."><span class="rh-tus"><kbd>Boşluk</kbd></span><span>Basılı tutun, sorun, bırakın</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="yaz" data-tus="s" data-ses="S harfi, soruyu yazarak sormanız için soru kutusuna gider."><span class="rh-tus"><kbd>S</kbd></span><span>Soruyu yazarak sor</span></button></li>
+        </ul></section>
+        <section class="rh-grup"><h3>Sayfayı dinleyin</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="bastan" data-tus="o" data-ses="O harfi, sayfayı baştan okur."><span class="rh-tus"><kbd>O</kbd></span><span>Sayfayı baştan oku</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="ozet" data-tus="t" data-ses="T harfi, yalnızca özeti okur."><span class="rh-tus"><kbd>T</kbd></span><span>Özeti oku</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="gorsel" data-tus="g" data-ses="G harfi, sayfadaki görselleri anlatır."><span class="rh-tus"><kbd>G</kbd></span><span>Görselleri anlat</span></button></li>
+        </ul></section>
+        <section class="rh-grup"><h3>Ekranı değiştirin</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="dinle" data-tus="d" data-ses="D harfi dinleme modunu açar. Okunan kelimeler büyük yazıyla ve Breyl noktalarıyla görünür."><span class="rh-tus"><kbd>D</kbd></span><span>Dinleme modu</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="karart" data-tus="k" data-ses="K harfi ekranı karartır. Böylece siteyi görmeden deneyebilirsiniz."><span class="rh-tus"><kbd>K</kbd></span><span>Görmeden dene</span></button></li>
+        </ul></section>
+        <section class="rh-grup"><h3>Yardım alın</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="liste" data-tus="?" data-ses="Soru işareti, kısayol listesini açar."><span class="rh-tus"><kbd>?</kbd></span><span>Kısayol listesi</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="rehber" data-tus="r" data-ses="R harfi, bu rehberi yeniden açar."><span class="rh-tus"><kbd>R</kbd></span><span>Bu rehberi yeniden aç</span></button></li>
+        </ul></section>
+      </div>
+      <div class="rh-dokunma">
+        <section class="rh-grup"><h3>Dokunarak kullanım</h3><ul>
+          <li><button type="button" class="rh-satir" data-id="d-adres" data-ses="En üstteki kutuya bir site adresi ya da merak ettiğiniz konuyu yazın ve Oku düğmesine dokunun."><span class="rh-tus"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span>Adres ya da konu yazın</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="d-oynatici" data-ses="Okuma başlayınca ekranın altında düğmeler çıkar. Ortadaki düğme duraklatır, yanındakiler bölüm değiştirir."><span class="rh-tus"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span>Alttaki düğmelerle yönetin</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="d-bolum" data-ses="Bir paragrafa dokunursanız okuma oradan başlar."><span class="rh-tus"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></span><span>Paragrafa dokunun</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="d-sor" data-ses="Soru sormak için mikrofon düğmesini basılı tutun, sorunuzu söyleyin ve bırakın."><span class="rh-tus"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></span><span>Mikrofonu basılı tutun</span></button></li>
+          <li><button type="button" class="rh-satir" data-id="d-dinle" data-ses="Dinleme modu düğmesi, okunan kelimeleri büyük yazıyla ve Breyl noktalarıyla gösterir."><span class="rh-tus"><svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg></span><span>Dinleme modunu açın</span></button></li>
+        </ul></section>
+      </div>
+    </div>
+  </div>
+
   <div class="dinleme" id="dinleme" role="dialog" aria-modal="true" aria-label="Dinleme modu" hidden>
     <div class="dm-ust">
       <div class="dm-kim"><p id="dm-baslik"></p><p id="dm-bolum"></p></div>
@@ -413,6 +487,7 @@
         <tr><td><kbd>U</kbd></td><td>Adres kutusuna git</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Bilgisayardan PDF seç</td></tr>
         <tr><td><kbd>S</kbd></td><td>Soru yazma kutusuna git</td></tr>
+        <tr><td><kbd>R</kbd></td><td>Sesli kullanım rehberini aç</td></tr>
         <tr><td><kbd>?</kbd></td><td>Bu pencereyi aç</td></tr>
       </tbody>
     </table>
@@ -422,5 +497,6 @@
   <script src="/static/dogal-ses.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/dinleme.js"></script>
+  <script src="/static/rehber.js"></script>
 </body>
 </html>

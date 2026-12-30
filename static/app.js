@@ -226,7 +226,7 @@ naturalVoice.onchange = () => {
   updateVoiceList();
   // Okuma sürerken hazır olursa sıradaki bölüm doğal sesle okunur
   const next = player.segments[player.index + 1];
-  if (player.state === "playing" && useModelVoice() && next) audioUrlFor(next.text);
+  if (player.state === "playing" && useModelVoice() && next && !next.file) audioUrlFor(next.text);
 };
 
 /** Okunan sayfayı Edge'de açacak adres. Yüklenen belgelerin adresi olmadığı için ana sayfa açılır. */
@@ -292,6 +292,7 @@ function useServerVoice() {
 
 /** Bölüm ses dosyası olarak mı okunacak? (sunucunun ya da tarayıcıdaki modelin sesi) */
 function useAudioFile(segment) {
+  if (segment.file) return segment.fileFirst || !useNaturalBrowserVoice(); // rehberin hazır kaydı
   return useModelVoice() || (useServerVoice() && !(segment.quick && state.services.voice_quota));
 }
 
@@ -339,7 +340,7 @@ function speakSegment(segment, token) {
   return new Promise(async (resolve) => {
     player.finishCurrent = resolve;
     if (useAudioFile(segment)) {
-      const pending = audioUrlFor(segment.text);
+      const pending = segment.file ? Promise.resolve(segment.file) : audioUrlFor(segment.text);
       naturalVoice.hurry(segment.text);
       const url = await pending;
       if (token !== player.token) return resolve();
@@ -412,7 +413,7 @@ async function runFrom(index) {
     updatePlayer();
     // Sıradaki bölümü şimdiden hazırlat: doğal ses birkaç saniyede üretildiği için bekleme kısalır
     const next = player.segments[player.index + 1];
-    if (next && useAudioFile(next)) audioUrlFor(next.text);
+    if (next && !next.file && useAudioFile(next)) audioUrlFor(next.text);
     await speakSegment(segment, token);
     if (token !== player.token) return; // başka bir okuma başladı / durduruldu / duraklatıldı
     player.index++;
@@ -1125,6 +1126,7 @@ const SHORTCUTS = {
   "+": () => changeRate(1),
   "-": () => changeRate(-1),
   "?": openShortcuts,
+  r: () => openGuide(),
 };
 
 document.addEventListener("keydown", (e) => {
