@@ -183,6 +183,7 @@ const player = {
   urls: new Map(),  // metin -> Promise<blob url>
   rate: RATES.includes(Number(settings.rate)) ? Number(settings.rate) : 1,
   current: null,    // vurgulanan öğe
+  clock: null,      // okunan yerin takibi (dinleme modu için)
 };
 
 /** Sesli soru sunucuda mı anlaşılacak? Değilse tarayıcının ses tanıması kullanılır. */
@@ -242,6 +243,7 @@ function speakSegment(segment, token) {
         audio.playbackRate = player.rate;
         audio.onended = audio.onerror = () => resolve();
         player.audio = audio;
+        player.clock = { text: segment.text, audio };
         audio.play().catch(() => resolve());
         return;
       }
@@ -253,6 +255,13 @@ function speakSegment(segment, token) {
     if (browserVoice) utterance.voice = browserVoice;
     utterance.rate = player.rate;
     utterance.onend = utterance.onerror = () => resolve();
+    const clock = player.clock = { text: segment.text, start: 0, char: 0, heard: false };
+    utterance.onstart = () => { clock.start = performance.now(); };
+    utterance.onboundary = (e) => {
+      if (e.name !== "word") return;
+      clock.char = e.charIndex;
+      clock.heard = true;
+    };
     speechSynthesis.speak(utterance);
   });
 }
@@ -388,6 +397,7 @@ function updatePlayer() {
   $("ilerleme-cubuk").style.width = `${(done / total) * 100}%`;
   $("onceki-btn").disabled = total < 2;
   $("sonraki-btn").disabled = total < 2 || player.index >= total - 1;
+  document.dispatchEvent(new Event("oynatici"));
 }
 
 /* =========================================================

@@ -87,6 +87,8 @@ aynı sayfa 3 saat içinde tekrar açılırsa hiç istek yapmaz.
 - **Esc** okumayı durdurur, **T** özeti, **G** görselleri tekrar okur, **U** adres kutusuna gider.
 - Aynı site 3 saat içinde tekrar istenirse sonuç önbellekten anında gelir.
 
+- **D** ya da "Dinleme modu" okunan metni tam ekranda gösterir; o anki kelime Braille noktalarıyla da yazılır.
+- **K** ya da "Görmeden dene" ekranı karartır, sayfa yalnızca sesle takip edilir. **Esc** ekranı açar.
 - **Y** ya da "PDF seçin" düğmesi bilgisayardan PDF okutur (en fazla 10 MB). Dosya diske yazılmaz.
 
 ## Tarayıcı eklentisi

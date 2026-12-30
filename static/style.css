@@ -721,7 +721,7 @@ body.compact .content { padding-top: 1.5rem; }
   border-radius: 10px;
 }
 .page-meta { font-size: .95rem; color: var(--muted); }
-.page-actions { display: flex; flex-direction: column; gap: .6rem; }
+.page-actions { display: grid; grid-template-columns: auto auto; gap: .6rem; }
 
 .badge {
   display: inline-flex;
@@ -1114,7 +1114,7 @@ body.compact .content { padding-top: 1.5rem; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-emblem { display: none; }
   .page-head { grid-template-columns: auto minmax(0, 1fr); }
-  .page-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .page-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
 }
 
 @media (max-width: 760px) {

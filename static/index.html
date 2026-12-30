@@ -13,6 +13,7 @@
        Bricolage Grotesque: başlıklar için karakterli bir yazı tipi. İkisi de Türkçe harfleri destekler. -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/dinleme.css">
   <script>
     // Kayıtlı tema ve yazı boyutunu sayfa çizilmeden önce uygula (yanıp sönmeyi önler)
     try {
@@ -52,6 +53,8 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2h.01"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.500 4.500l15 15"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6l-1 7.5 8-10.5h-6z"/></symbol>
   </svg>
 
@@ -236,6 +239,12 @@
           <button type="button" class="btn btn-primary" id="tumunu-oku" aria-keyshortcuts="O">
             <svg class="ic" aria-hidden="true"><use href="#i-play"/></svg> Baştan oku
           </button>
+          <button type="button" class="btn" id="dinleme-btn" aria-keyshortcuts="D">
+            <svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg> Dinleme modu
+          </button>
+          <button type="button" class="btn" id="gormeden-btn" aria-keyshortcuts="K">
+            <svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg> Görmeden dene
+          </button>
           <a class="btn" id="kaynak-link" target="_blank" rel="noopener noreferrer">
             Sayfayı aç <svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>
           </a>
@@ -338,6 +347,47 @@
     </div>
   </div>
 
+  <!-- Dinleme modu -->
+  <div class="dinleme" id="dinleme" role="dialog" aria-modal="true" aria-label="Dinleme modu" hidden>
+    <div class="dm-ust">
+      <div class="dm-kim"><p id="dm-baslik"></p><p id="dm-bolum"></p></div>
+      <button type="button" class="dm-dugme" id="dm-hareket" aria-pressed="false">Hareketi durdur</button>
+      <button type="button" class="dm-dugme" id="dm-gormeden" aria-keyshortcuts="K">
+        <svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg> Görmeden dene
+      </button>
+      <button type="button" class="dm-dugme" id="dm-kapat" aria-label="Dinleme modunu kapat" aria-keyshortcuts="Escape">
+        <svg class="ic" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="dm-orta">
+      <div class="dm-amblem" aria-hidden="true"><canvas id="dm-dalga"></canvas>
+        <svg class="logo" viewBox="0 0 48 48" focusable="false">
+          <rect class="logo-bg" width="48" height="48" rx="14"/>
+          <circle class="ld off" cx="12" cy="14" r="3.4"/>
+          <circle class="ld on" cx="12" cy="24" r="3.4"/>
+          <circle class="ld on n2" cx="12" cy="34" r="3.4"/>
+          <circle class="ld on n3" cx="20.5" cy="14" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="24" r="3.4"/>
+          <circle class="ld off" cx="20.5" cy="34" r="3.4"/>
+          <path class="lw" d="M28.4 17.6a9 9 0 0 1 0 12.8"/>
+          <path class="lw w2" d="M33.3 12.7a16 16 0 0 1 0 22.6"/>
+        </svg>
+      </div>
+      <p class="dm-metin" id="dm-metin" aria-hidden="true"></p>
+      <div class="dm-braille" id="dm-braille" aria-hidden="true"></div>
+    </div>
+    <div>
+      <p class="dm-not" id="dm-not" role="status"></p>
+      <div class="dm-alt">
+        <button type="button" class="icon-btn" id="dm-onceki" aria-label="Önceki bölüm"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <button type="button" class="play-btn" id="dm-oynat" aria-label="Oynat"><svg class="ic" aria-hidden="true"><use id="dm-oynat-ikon" href="#i-play"/></svg></button>
+        <button type="button" class="icon-btn" id="dm-sonraki" aria-label="Sonraki bölüm"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="dm-cizgi" aria-hidden="true"><span id="dm-ilerleme"></span></div>
+    </div>
+    <button type="button" class="karanlik" id="karanlik" aria-label="Ekranı aç" hidden><span>Yalnızca dinleyin. Ekranı açmak için Esc'ye basın ya da dokunun.</span></button>
+  </div>
+
   <!-- Kısayollar -->
   <dialog id="kisayol-dialog" class="dialog" aria-labelledby="kisayol-baslik">
     <div class="dialog-head">
@@ -355,6 +405,8 @@
         <tr><td><kbd>O</kbd></td><td>Sayfayı baştan oku</td></tr>
         <tr><td><kbd>T</kbd></td><td>Özeti oku</td></tr>
         <tr><td><kbd>G</kbd></td><td>Görselleri oku</td></tr>
+        <tr><td><kbd>D</kbd></td><td>Dinleme modunu aç / kapat</td></tr>
+        <tr><td><kbd>K</kbd></td><td>Görmeden dene: ekranı karart / aç</td></tr>
         <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Okuma hızını artır / azalt</td></tr>
         <tr><td><kbd>U</kbd></td><td>Adres kutusuna git</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Bilgisayardan PDF seç</td></tr>
@@ -366,5 +418,6 @@
   </dialog>
 
   <script src="/static/app.js"></script>
+  <script src="/static/dinleme.js"></script>
 </body>
 </html>
