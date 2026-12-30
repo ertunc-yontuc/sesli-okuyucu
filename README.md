@@ -29,6 +29,14 @@ Soru metni ────────── POST /api/sor ───────►
 | `app/ai.py` | Gemini ya da OpenAI ile özet, görsel betimleme ve soru-cevap |
 | `app/vision.py` | Google Cloud Vision ile etiket, nesne ve yazı tespiti |
 | `app/speech.py` | Azure Speech ile metin↔ses dönüşümü |
+| `app/rag.py` | Uzun sayfada soruya en yakın bölümleri bulma (BM25) |
+| `app/pdf.py` | PDF belgelerinden metin çıkarma |
+| `app/tarayici.py` | İçeriğini JavaScript ile yükleyen siteleri görünmez tarayıcıda açma (isteğe bağlı) |
+| `app/search.py` | Konu yazılınca Vikipedi'de arama |
+| `app/sinir.py` | Dakikalık kullanım sınırı |
+| `app/ornekler.py` | Ana sayfadaki örnekleri önceden hazırlama |
+| `eklenti/` | Açık sayfayı tek tuşla okutan tarayıcı eklentisi |
+| `testler/` | Otomatik testler ve soru-cevap başarı ölçümü |
 | `app/cache.py` | Redis önbelleği (Redis yoksa bellek içi yedek) |
 | `static/` | Erişilebilir arayüz: büyük yazı, yüksek kontrast, klavye kısayolları |
 
@@ -78,6 +86,26 @@ aynı sayfa 3 saat içinde tekrar açılırsa hiç istek yapmaz.
 - **Boşluk** tuşunu basılı tutup sorunuzu söyleyin, bırakınca yanıt sesli gelir.
 - **Esc** okumayı durdurur, **T** özeti, **G** görselleri tekrar okur, **U** adres kutusuna gider.
 - Aynı site 3 saat içinde tekrar istenirse sonuç önbellekten anında gelir.
+
+- **Y** ya da "PDF seçin" düğmesi bilgisayardan PDF okutur (en fazla 10 MB). Dosya diske yazılmaz.
+
+## Tarayıcı eklentisi
+
+1. Edge'de `edge://extensions`, Chrome'da `chrome://extensions` adresini açın.
+2. **Geliştirici modu**nu açıp **Paketlenmemiş öğe yükle**'ye basın ve `eklenti` klasörünü seçin.
+3. Okunacak sayfadayken **Alt+Shift+O**'ya basın. Açılan sekmede **Enter** okumayı başlatır.
+
+Eklenti internetteki siteyi açar. Bilgisayardaki uygulamayı açması için eklentinin seçeneklerine
+`http://localhost:8000` yazın.
+
+## Testler
+
+```powershell
+pip install -r requirements-bilgisayar.txt
+python -m pytest testler                  # yapay zekâ ve internet gerektirmez
+python testler/basari_olc.py getirme      # doğru bölüm bulunuyor mu (modele istek gitmez)
+python testler/basari_olc.py              # 30 soruda eski ve yeni yöntem (yaklaşık 60 istek)
+```
 
 ## Anahtar yoksa ne olur?
 

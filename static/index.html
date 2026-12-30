@@ -116,6 +116,12 @@
             <span class="btn-label">Oku</span>
           </button>
         </form>
+        <p class="pdf-row">
+          <input type="file" id="pdf-dosya" accept="application/pdf,.pdf" class="visually-hidden" tabindex="-1" aria-hidden="true">
+          <button type="button" class="link-btn" id="pdf-btn" aria-keyshortcuts="Y">
+            <svg class="ic" aria-hidden="true"><use href="#i-page"/></svg> ya da bilgisayarınızdan PDF seçin
+          </button>
+        </p>
         <p id="durum" class="status" role="status" aria-live="polite"></p>
       </div>
 
@@ -351,6 +357,7 @@
         <tr><td><kbd>G</kbd></td><td>Görselleri oku</td></tr>
         <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Okuma hızını artır / azalt</td></tr>
         <tr><td><kbd>U</kbd></td><td>Adres kutusuna git</td></tr>
+        <tr><td><kbd>Y</kbd></td><td>Bilgisayardan PDF seç</td></tr>
         <tr><td><kbd>S</kbd></td><td>Soru yazma kutusuna git</td></tr>
         <tr><td><kbd>?</kbd></td><td>Bu pencereyi aç</td></tr>
       </tbody>

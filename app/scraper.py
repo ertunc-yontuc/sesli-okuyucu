@@ -2,12 +2,14 @@
 import ipaddress
 import re
 import socket
-from urllib.parse import urljoin, urlparse
+import time
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+from bs4.element import PreformattedString
 
-from . import config
+from . import config, tarayici
 
 # Uygulama kendini olduğu gibi tanıtır. Tarayıcı taklidi yapan istekler
 # Vikipedi gibi sitelerde "otomatik istek" sayılıp 429 hatasıyla engelleniyor.
@@ -24,6 +26,13 @@ NOISE_TAGS = ["script", "style", "noscript", "svg", "iframe", "form", "nav", "fo
 TEXT_TAGS = ["h1", "h2", "h3", "h4", "p", "li", "blockquote", "td", "figcaption"]
 
 
+BLOCK_TAGS = [*TEXT_TAGS, "h5", "h6", "div", "section", "article", "main", "dd", "dt", "pre", "a"]
+MENU_WORDS = re.compile(r"\b(menu|nav|navbar|navigation|footer|breadcrumbs?|cookies?|dropdown|sidebar)\b", re.I)
+MIN_TEXT = 200  # bundan kısa metin, içeriğin bulunamadığını gösterir
+REFERENCE_PARTS = "ol.references, .reflist, sup.reference, .mw-editsection"  # Vikipedi kaynakçası
+MAX_REDIRECTS = 6
+
+
 class ScrapeError(Exception):
     pass
 
@@ -33,6 +42,13 @@ def normalize_url(url: str) -> str:
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
     return url
+
+
+def _genel_ip(adres: str) -> bool:
+    """Adres internete açık bir IP mi? (yerel, özel ve ayrılmış aralıklar değildir)"""
+    ip = ipaddress.ip_address(adres.split("%")[0])
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_global and not ip.is_multicast
 
 
 def _ensure_public(url: str) -> None:
@@ -45,21 +61,49 @@ def _ensure_public(url: str) -> None:
     except socket.gaierror:
         raise ScrapeError("Site adresi bulunamadı. Adresi kontrol edin.")
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+        if not _genel_ip(info[4][0]):
             raise ScrapeError("Yerel ağ adresleri taranamaz.")
 
 
-def fetch(url: str, max_bytes: int | None = None) -> requests.Response:
-    _ensure_public(url)
-    resp = requests.get(url, headers=HEADERS, timeout=config.REQUEST_TIMEOUT, stream=max_bytes is not None)
-    resp.raise_for_status()
-    if max_bytes is not None:
-        content = resp.raw.read(max_bytes + 1, decode_content=True)
-        if len(content) > max_bytes:
-            raise ScrapeError("Dosya çok büyük.")
-        resp._content = content
-    return resp
+def _check_peer(resp: requests.Response, url: str) -> None:
+    """Gerçekten bağlanılan IP'yi de denetler: alan adı denetimden sonra yerel adrese çevrilmiş olabilir."""
+    if requests.utils.get_environ_proxies(url):
+        return  # vekil sunucu varsa bağlanılan adres sitenin değil, vekilindir
+    sock = getattr(getattr(resp.raw, "connection", None), "sock", None)
+    if sock is not None and not _genel_ip(sock.getpeername()[0]):
+        resp.close()
+        raise ScrapeError("Yerel ağ adresleri taranamaz.")
+
+
+def fetch(url: str, max_bytes: int = config.MAX_DOWNLOAD_BYTES) -> requests.Response:
+    """Adresi indirir. Her yönlendirme adımı ayrıca denetlenir; boyut ve süre sınırlıdır."""
+    with requests.Session() as session:
+        for _ in range(MAX_REDIRECTS + 1):
+            _ensure_public(url)
+            resp = session.get(
+                url, headers=HEADERS, timeout=config.REQUEST_TIMEOUT, stream=True, allow_redirects=False
+            )
+            _check_peer(resp, url)
+            target = session.get_redirect_target(resp)
+            if not target:
+                break
+            resp.close()
+            url = urljoin(url, target)
+        else:
+            raise ScrapeError("Site çok fazla yönlendirme yapıyor.")
+
+        with resp:
+            resp.raise_for_status()
+            deadline = time.monotonic() + 2 * config.REQUEST_TIMEOUT
+            content = bytearray()
+            for chunk in resp.iter_content(64 * 1024):
+                content += chunk
+                if len(content) > max_bytes:
+                    raise ScrapeError("Dosya çok büyük.")
+                if time.monotonic() > deadline:
+                    raise ScrapeError("Site çok yavaş yanıt veriyor. Daha sonra tekrar deneyin.")
+            resp._content = bytes(content)
+        return resp
 
 
 def _clean(text: str) -> str:
@@ -75,27 +119,68 @@ def _tidy(text: str) -> str:
     return re.sub(r"\s{2,}", " ", text).strip()
 
 
+def _request_error(exc: requests.RequestException) -> str:
+    code = getattr(getattr(exc, "response", None), "status_code", None)
+    if code == 404:
+        return "Sayfa bulunamadı. Adresi kontrol edin."
+    if code in (401, 403, 429):
+        return "Site bu sayfanın otomatik okunmasına izin vermiyor."
+    if isinstance(exc, requests.Timeout):
+        return "Site zamanında yanıt vermedi. Tekrar deneyin."
+    if isinstance(exc, requests.exceptions.SSLError):
+        return "Sitenin güvenlik sertifikası doğrulanamadı."
+    return "Sayfa açılamadı. Adresi kontrol edip tekrar deneyin."
+
+
 def scrape(url: str) -> dict:
-    """Sayfayı indirir; başlık, düz metin ve görsel listesini döndürür."""
+    """Sayfayı ya da PDF'i indirir; başlık, düz metin ve görsel listesini döndürür."""
     try:
         resp = fetch(url)
     except ScrapeError:
         raise
     except requests.RequestException as exc:
-        raise ScrapeError(f"Sayfa açılamadı: {exc}") from exc
+        raise ScrapeError(_request_error(exc)) from exc
 
-    if "html" not in resp.headers.get("Content-Type", "html"):
+    content_type = resp.headers.get("Content-Type", "html").lower()
+    if "application/pdf" in content_type or resp.content[:5] == b"%PDF-":
+        from .pdf import pdf_oku
+
+        belge = pdf_oku(resp.content, unquote(urlparse(resp.url).path.rsplit("/", 1)[-1]))
+        return {"url": resp.url, "title": belge["title"], "images": [], "kind": "pdf",
+                "text": belge["text"][: config.MAX_PAGE_CHARS]}
+    if "html" not in content_type:
         raise ScrapeError("Bu adres bir web sayfası değil.")
 
-    resp.encoding = resp.apparent_encoding or resp.encoding
-    soup = BeautifulSoup(resp.text, "html.parser")
+    # Boş görünen site içeriğini JavaScript ile yüklüyor olabilir: gerçek bir tarayıcıyla bir kez daha dene
+    page = _parse(_decode(resp), resp.url)
+    if len(page["text"]) < MIN_TEXT:
+        rendered = tarayici.html_al(resp.url, _ensure_public)
+        if rendered:
+            second = _parse(*rendered)
+            if len(second["text"]) > len(page["text"]):
+                page = second
 
-    title = _clean(soup.title.get_text()) if soup.title else urlparse(url).hostname
+    if len(page["text"]) < 50:
+        raise ScrapeError(
+            "Sayfada okunabilir metin bulunamadı. Site içeriğini sonradan yüklüyor ya da resim olarak gösteriyor olabilir."
+        )
+    return page
+
+
+def _decode(resp: requests.Response) -> str:
+    resp.encoding = resp.apparent_encoding or resp.encoding
+    return resp.text
+
+
+def _parse(html: str, url: str) -> dict:
+    """HTML'den başlığı, ana metni ve görselleri ayıklar."""
+    soup = BeautifulSoup(html, "html.parser")
+    title = (_clean(soup.title.get_text()) if soup.title else "") or urlparse(url).hostname
 
     # Görselleri gürültü temizliğinden önce topla (figure/aside içindekiler de olabilir)
-    images = _extract_images(soup, resp.url)
+    images = _extract_images(soup, url)
 
-    for tag in soup(NOISE_TAGS):
+    for tag in soup(NOISE_TAGS) + soup.select(REFERENCE_PARTS):
         tag.decompose()
 
     root = _main_content(soup)
@@ -110,19 +195,37 @@ def scrape(url: str) -> dict:
         if text and text not in seen:
             seen.add(text)
             parts.append(text)
-    text = "\n".join(parts) or _clean(root.get_text(" "))
-
-    if len(text) < 50:
-        raise ScrapeError(
-            "Sayfada okunabilir metin bulunamadı. Site içeriğini JavaScript ile yüklüyor olabilir."
-        )
+    text = "\n".join(parts)
+    if len(text) < MIN_TEXT:  # site paragraf etiketi kullanmıyor: metin div, span ve bağlantılarda
+        text = max(text, _block_text(soup), key=len)
 
     return {
-        "url": resp.url,
+        "url": url,
         "title": title,
-        "text": text[: config.MAX_TEXT_CHARS],
+        "text": text[: config.MAX_PAGE_CHARS],
         "images": images,
     }
+
+
+def _block_text(soup: BeautifulSoup) -> str:
+    """Paragraf etiketi kullanmayan sitelerde metni bulunduğu kutuya göre toplar.
+
+    Önce bağlantı olmayan metinler denenir; yetmezse (ör. haber başlıkları) bağlantılar da alınır.
+    """
+    blocks: dict[int, tuple[object, list[str]]] = {}
+    for node in (soup.body or soup).find_all(string=True):
+        if isinstance(node, PreformattedString) or not node.strip():
+            continue  # yorum satırları ve boşluklar
+        box = node.find_parent(BLOCK_TAGS)
+        if box is None or any(MENU_WORDS.search(" ".join([*p.get("class", []), p.get("id") or ""]))
+                              for p in [box, *box.parents] if p.name not in ("body", "html", "[document]")):
+            continue
+        blocks.setdefault(id(box), (box, []))[1].append(str(node))
+    items = [(box, _tidy(_clean(" ".join(texts)))) for box, texts in blocks.values()]
+    items = [(box, text) for box, text in items if len(text) >= 25]
+    plain = [text for box, text in items if not (box.name == "a" or box.find_parent("a") or _link_density(box, text) > 0.6)]
+    chosen = plain if sum(map(len, plain)) >= 5 * MIN_TEXT else [text for _, text in items]
+    return "\n".join(dict.fromkeys(chosen))
 
 
 def _link_density(el, text: str) -> float:

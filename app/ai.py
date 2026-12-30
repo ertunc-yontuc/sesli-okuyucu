@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import openai
 from openai import OpenAI
 
-from . import config
+from . import config, rag
 from .scraper import fetch
 
 log = logging.getLogger("sesli-okuyucu")
@@ -93,7 +93,7 @@ def summarize(title: str, text: str) -> tuple[str, bool]:
         "Aşağıdaki sayfa içeriğinin özünü çıkar. Önce sayfanın ne hakkında olduğunu bir cümleyle söyle, "
         "sonra en önemli bilgileri en fazla iki kısa paragrafta anlat. Reklam, menü ve tekrar eden "
         "kısımları yok say.\n\n"
-        f"İçerik:\n{text}"
+        f"İçerik:\n{text[: config.MAX_TEXT_CHARS]}"
     )
     try:
         return _chat(system, user), True
@@ -190,9 +190,30 @@ def describe_images_direct(images: list[dict], page_title: str) -> list[str | No
 
 
 # ---------------------------------------------------------------- soru-cevap
+def _search_words(question: str, previous: str, page: dict) -> str:
+    """Yabancı dildeki sayfada arama yapabilmek için soruyu sayfanın diline çevirtir."""
+    system = (
+        "Verilen soruyu, örnek metnin dilinde arama kelimelerine çevir. Önemli kelimelerin eş anlamlılarını da "
+        "ekle. En fazla on iki kelimeyi boşlukla ayırarak tek satırda yaz, başka hiçbir şey yazma."
+    )
+    user = f"Örnek metin: {page['title']}. {page['text'][:300]}\n\nÖnceki soru: {previous or 'yok'}\nSoru: {question}"
+    try:
+        return f"{question} {_chat(system, user, max_tokens=60)}"
+    except Exception as exc:
+        log.warning("Soru çevrilemedi (%s)", type(exc).__name__)
+        return question
+
+
 def answer(question: str, page: dict, history: list[dict]) -> str:
     if not enabled():
         return "Soru-cevap için anahtar tanımlı değil. Anahtarı .env dosyasına ekleyin."
+    # Uzun sayfada metnin tamamı yerine soruya en yakın bölümler gönderilir
+    previous = next((str(h.get("content", "")) for h in reversed(history) if h.get("role") == "user"), "")
+    query = question
+    if len(page["text"]) > config.MAX_TEXT_CHARS and not rag.turkce_mi(page["text"]):
+        query = _search_words(question, previous, page)
+    text = rag.ilgili_metin(query, page["text"], previous, config.MAX_TEXT_CHARS)
+    whole = len(text) == len(page["text"])
     images = "\n".join(f"Görsel {i + 1}: {img['description']}" for i, img in enumerate(page.get("images", [])))
     system = (
         "Sen görme engelli bir kullanıcının bir web sayfası hakkındaki sorularını yanıtlayan sesli bir asistansın. "
@@ -202,7 +223,9 @@ def answer(question: str, page: dict, history: list[dict]) -> str:
         f"Sayfa adresi: {page['url']}\n\n"
         f"Özet:\n{page['summary']}\n\n"
         f"Görseller:\n{images or 'Sayfada betimlenmiş görsel yok.'}\n\n"
-        f"Sayfanın tam metni:\n{page['text']}"
+        + ("Sayfanın tam metni:\n" if whole else
+           "Sayfa uzun olduğu için başı ve soruyla en ilgili bölümleri ([...] atlanan yerleri gösterir):\n")
+        + text
     )
     # Son birkaç konuşma turunu bağlam olarak ekle
     safe_history = [

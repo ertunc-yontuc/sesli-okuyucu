@@ -5,4 +5,5 @@ beautifulsoup4>=4.12
 openai>=1.30
 redis>=5.0
 python-dotenv>=1.0
+pypdf>=5.0
 piper-tts>=1.9

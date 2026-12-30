@@ -62,14 +62,18 @@ function setStatus(text) {
   $("durum").textContent = text;
 }
 
-async function postJSON(path, body) {
+function postJSON(path, body) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function request(path, options) {
   let res;
   try {
-    res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    res = await fetch(path, options);
   } catch {
     throw new Error("Sunucuya ulaşılamadı. Uygulamanın siyah penceresinin açık olduğundan emin olun.");
   }
@@ -91,7 +95,7 @@ const state = {
   segments: null,   // { all, summary, images } okuma bölümleri
   history: [],      // soru-cevap geçmişi
   requestId: 0,
-  lastUrl: "",
+  retry: null,      // "Tekrar dene" düğmesinin işi
   recording: false,
   processing: false,
   asking: false,
@@ -441,43 +445,76 @@ async function analyze(rawUrl) {
     $("url").focus();
     return;
   }
-  const id = ++state.requestId;
-  state.lastUrl = url;
+  state.retry = () => analyze(url);
   $("url").value = url;
+  await openPage("Sayfa taranıyor, lütfen bekleyin.", () => postJSON("/api/analiz", { url }));
+}
+
+/** Bilgisayardan seçilen PDF'i sunucuya gönderip okutur. */
+async function openPdf(file) {
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    setStatus("PDF çok büyük. En fazla 10 megabayt olabilir.");
+    say("PDF çok büyük. En fazla 10 megabayt olabilir.");
+    return;
+  }
+  state.retry = () => openPdf(file);
+  await openPage("Belge okunuyor, lütfen bekleyin.", () => request("/api/pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/pdf", "X-Dosya-Adi": encodeURIComponent(file.name) },
+    body: file,
+  }));
+}
+
+/** Tarayıcı, kullanıcı sayfaya dokunmadan ses çalınmasına izin vermez. */
+function canPlay() {
+  return !navigator.userActivation || navigator.userActivation.hasBeenActive;
+}
+
+async function openPage(waitText, load) {
+  const id = ++state.requestId;
   setBusy(true);
   showView("yukleniyor");
   startLoadingTimer();
-  setStatus("Sayfa taranıyor, lütfen bekleyin…");
-  say("Sayfa taranıyor, lütfen bekleyin.");
+  setStatus(waitText);
+  if (canPlay()) say(waitText);
 
   try {
-    const page = await postJSON("/api/analiz", { url });
+    const page = await load();
     if (id !== state.requestId) return;
     state.page = page;
     state.history = [];
-    $("url").value = page.url;
-    addToHistory(page);
+    const isPdf = page.url.startsWith("belge:");
+    $("url").value = isPdf ? "" : page.url;
+    if (!isPdf) addToHistory(page); // yüklenen belgeler geçmişe yazılmaz
     renderResults(page);
     showView("sonuc");
-    const imageInfo = page.images.length ? `${page.images.length} görsel betimlendi` : "görsel bulunamadı";
+    const imageInfo = isPdf ? "PDF belgesi" : page.images.length ? `${page.images.length} görsel betimlendi` : "görsel bulunamadı";
     const found = page.search ? `“${page.search.query}” araması için ${page.search.source}'deki sayfa açıldı. ` : "";
     const fallback = state.services.ai && !page.smart_summary
       ? " Ayrıntılı özet zamanında hazırlanamadığı için kısa özet gösteriliyor." : "";
     setStatus(`${found}Sayfa hazır: ${page.title}. ${imageInfo}.${fallback} Soru sormak için Boşluk tuşunu basılı tutun.`);
-    playSegments(state.segments.all);
+    if (canPlay()) {
+      playSegments(state.segments.all);
+    } else { // eklentiden açıldı: ilk tuş basışı okumayı başlatsın
+      setStatus(`Sayfa hazır: ${page.title}. Dinlemek için Enter tuşuna basın.`);
+      $("tumunu-oku").focus();
+    }
   } catch (err) {
     if (id !== state.requestId) return;
     $("hata-mesaj").textContent = err.message;
     showView("hata");
     setStatus("Sayfa okunamadı.");
-    say("Sayfa okunamadı. " + err.message);
+    if (canPlay()) say("Sayfa okunamadı. " + err.message);
   } finally {
     if (id === state.requestId) setBusy(false);
   }
 }
 
 function renderResults(page) {
-  const host = hostOf(page.url);
+  const isPdf = page.url.startsWith("belge:");
+  const host = isPdf ? "PDF belgesi" : hostOf(page.url);
+  $("kaynak-link").hidden = isPdf; // yüklenen belgenin açılacak adresi yok
   $("sayfa-host").textContent = host;
   $("sayfa-baslik").textContent = page.title;
   $("kaynak-link").href = page.url;
@@ -950,6 +987,7 @@ const SHORTCUTS = {
   g: () => state.segments && playSegments(state.segments.images),
   u: () => { $("url").focus(); $("url").select(); },
   s: () => state.page && $("soru").focus(),
+  y: () => $("pdf-dosya").click(),
   "+": () => changeRate(1),
   "-": () => changeRate(-1),
   "?": openShortcuts,
@@ -1017,12 +1055,20 @@ $("soru-form").addEventListener("submit", (e) => {
   ask(question);
 });
 
+$("pdf-btn").addEventListener("click", () => $("pdf-dosya").click());
+$("pdf-dosya").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = ""; // aynı dosya yeniden seçilebilsin
+  $("pdf-btn").blur();
+  openPdf(file);
+});
+
 $("nav-ana").addEventListener("click", () => showView("karsilama"));
 $("nav-sayfa").addEventListener("click", showPageView);
 $("tumunu-oku").addEventListener("click", () => state.segments && playSegments(state.segments.all));
 $("ozet-oku").addEventListener("click", () => state.segments && playSegments(state.segments.summary));
 $("gorsel-oku").addEventListener("click", () => state.segments && playSegments(state.segments.images));
-$("tekrar-dene").addEventListener("click", () => analyze(state.lastUrl));
+$("tekrar-dene").addEventListener("click", () => state.retry && state.retry());
 
 $("oynat-btn").addEventListener("click", playerToggle);
 $("onceki-btn").addEventListener("click", playerPrev);
@@ -1085,8 +1131,14 @@ new MutationObserver(fitSidePanel).observe($("sonuc"), { attributes: true, attri
     say("Sunucuya ulaşılamadı. Uygulamayı yeniden başlatın.");
   }
 
-  const preset = new URLSearchParams(location.search).get("url");
+  const params = new URLSearchParams(location.search);
+  const preset = params.get("url");
   if (preset) $("url").value = preset;
+  if (preset && params.has("oku")) { // tarayıcı eklentisinden gelindi
+    history.replaceState(null, "", "/");
+    analyze(preset);
+    return;
+  }
   $("url").focus();
   setStatus("Bir site adresi ya da konu yazıp Enter tuşuna basın. Kısayollar için soru işareti tuşuna basın.");
 })();

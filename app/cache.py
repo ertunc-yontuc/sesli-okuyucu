@@ -2,17 +2,20 @@
 import hashlib
 import json
 import logging
+import threading
 import time
 
 from . import config
 
 log = logging.getLogger(__name__)
+MAX_MEMORY_ITEMS = 200  # bellek içi önbellekte en çok bu kadar sonuç tutulur
 
 
 class Cache:
     def __init__(self) -> None:
         self._redis = None
         self._memory: dict[str, tuple[float, str]] = {}
+        self._lock = threading.Lock()
         try:
             import redis
 
@@ -36,22 +39,27 @@ class Cache:
         if self._redis:
             raw = self._redis.get(key)
             return json.loads(raw) if raw else None
-        item = self._memory.get(key)
-        if not item:
-            return None
-        expires_at, raw = item
-        if time.time() > expires_at:
-            self._memory.pop(key, None)
-            return None
+        with self._lock:
+            item = self._memory.get(key)
+            if not item:
+                return None
+            expires_at, raw = item
+            if time.time() > expires_at:
+                self._memory.pop(key, None)
+                return None
         return json.loads(raw)
 
-    def set(self, url: str, value: dict) -> None:
+    def set(self, url: str, value: dict, ttl: int = config.CACHE_TTL_SECONDS) -> None:
         key = self.key_for(url)
         raw = json.dumps(value, ensure_ascii=False)
         if self._redis:
-            self._redis.setex(key, config.CACHE_TTL_SECONDS, raw)
+            self._redis.setex(key, ttl, raw)
         else:
-            self._memory[key] = (time.time() + config.CACHE_TTL_SECONDS, raw)
+            with self._lock:
+                self._memory.pop(key, None)
+                self._memory[key] = (time.time() + ttl, raw)
+                while len(self._memory) > MAX_MEMORY_ITEMS:  # en eskisi çıkar
+                    self._memory.pop(next(iter(self._memory)))
 
 
 cache = Cache()

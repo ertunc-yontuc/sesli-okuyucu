@@ -311,6 +311,10 @@ body.speaking .logo, .logo.busy { --logo-speed: 1.1s; }
 }
 .link-btn:hover { text-decoration: underline; }
 
+.pdf-row { margin: .7rem 0 0; }
+.pdf-row .link-btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.75rem; }
+.pdf-row .ic { width: 1.1em; height: 1.1em; }
+
 .spinner {
   display: none;
   width: 1.1em;

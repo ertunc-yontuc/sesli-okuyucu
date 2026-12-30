@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Sesli Okuyucu ayarları</title>
+<style>body{font:16px system-ui;padding:16px;min-width:340px}input{width:100%;box-sizing:border-box;font:inherit;padding:8px;margin:8px 0}button{font:inherit;padding:8px 16px}</style>
+<form id="form">
+  <label for="sunucu">Sesli Okuyucu adresi</label>
+  <input id="sunucu" type="url" required>
+  <p>Bilgisayarınızda baslat.bat ile çalıştırıyorsanız http://localhost:8000 yazın.</p>
+  <button>Kaydet</button>
+  <p id="durum" role="status"></p>
+</form>
+<script src="ayar.js"></script>
+</html>

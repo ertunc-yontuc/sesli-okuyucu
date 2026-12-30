@@ -44,7 +44,12 @@ CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", str(3 * 60 * 60)))
 
 # Tarama sınırları
 MAX_IMAGES = int(os.getenv("MAX_IMAGES", "6"))
-MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "15000"))
+MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "15000"))   # modele tek seferde gönderilen en uzun metin
+MAX_PAGE_CHARS = int(os.getenv("MAX_PAGE_CHARS", "400000"))  # sayfadan saklanan en uzun metin (sorular için)
+ON_RENDER = bool(os.getenv("RENDER"))  # Render bu değişkeni kendisi tanımlar
+ORNEK_HAZIRLA = os.getenv("ORNEK_HAZIRLA", "1").strip() != "0"  # ana sayfadaki örnekleri önceden işle
+MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
+MAX_PDF_BYTES = 10 * 1024 * 1024
 REQUEST_TIMEOUT = 15
 
 

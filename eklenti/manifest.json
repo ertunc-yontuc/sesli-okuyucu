@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Sesli Okuyucu",
+  "description": "Açık olan sayfayı tek tuşla özetletip sesli okutur.",
+  "version": "1.0",
+  "permissions": ["activeTab", "storage", "contextMenus"],
+  "action": { "default_title": "Bu sayfayı sesli oku (Alt+Shift+O)" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+O" } }
+  },
+  "background": { "service_worker": "arka.js" },
+  "options_ui": { "page": "ayar.html", "open_in_tab": false },
+  "icons": { "16": "simge16.png", "48": "simge48.png", "128": "simge128.png" }
+}

@@ -1,0 +1,6 @@
+-r requirements.txt
+# JavaScript ile yüklenen siteleri okumak için (bilgisayarda kurulu Edge ya da Chrome kullanılır)
+playwright>=1.49
+# Testler
+pytest>=8.0
+httpx>=0.27

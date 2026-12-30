@@ -9,6 +9,7 @@ from urllib.parse import quote
 import requests
 
 from . import config
+from .cache import cache
 from .scraper import HEADERS, ScrapeError
 
 WIKI_API = "https://tr.wikipedia.org/w/api.php"
@@ -36,6 +37,11 @@ def _tr_capitalize(text: str) -> str:
 def wikipedia_search(query: str) -> tuple[str, str]:
     """En uygun Vikipedi maddesinin başlığını ve adresini döndürür."""
     query = " ".join(query.split())
+    # Aynı konu yeniden yazılırsa Vikipedi'ye tekrar sorulmaz
+    key = "arama:" + query.replace("I", "ı").replace("İ", "i").lower()
+    saved = cache.get(key)
+    if saved:
+        return saved["title"], saved["url"]
     params = {
         "action": "query",
         "list": "search",
@@ -62,4 +68,6 @@ def wikipedia_search(query: str) -> tuple[str, str]:
     # Başlığı yazılanla birebir aynı olan madde varsa onu seç ("kedi" -> "Kedi"), yoksa en alakalısını
     exact = _tr_capitalize(query)
     title = exact if exact in titles else titles[0]
-    return title, "https://tr.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+    url = "https://tr.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+    cache.set(key, {"title": title, "url": url})
+    return title, url
